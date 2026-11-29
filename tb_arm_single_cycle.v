@@ -30,8 +30,8 @@ module tb_arm_single_cycle;
     // In theo thời gian thực tại sườn lên xung nhịp (khi không bị reset)
     always @(posedge clk) begin
         if (!reset) begin
-            $display("[Time %0t ns] PC = %2d (0x%02h) | Instr = 0x%08h | ALU_Out = %d | WriteData = %d", 
-                     $time, pc, pc, instr, alu_out, write_data);
+            $display("[Time %0t ns] PC = %2d (0x%02h) | Instr = 0x%08h | ALU_Out = %d | WriteData = %d | ReadData = %d | MemWrite = %b", 
+                     $time, pc, pc, instr, alu_out, write_data, read_data, mem_write);
         end
     end
 
@@ -46,7 +46,7 @@ module tb_arm_single_cycle;
             uut.data_memory.RAM[i]        = 32'h00000000;
         end
 
-        // 3. Nạp kịch bản lệnh kiểm thử các phép toán (gồm ADD, SUB, AND, ORR, EOR)
+        // 3. Nạp kịch bản lệnh kiểm thử đầy đủ (ALU, STR, LDR, Branch)
         // PC = 0  (0x00): MOV R1, #10       => R1 = 10
         uut.instruction_memory.RAM[0] = 32'hE3A0100A;
 
@@ -68,21 +68,27 @@ module tb_arm_single_cycle;
         // PC = 24 (0x18): EOR R7, R1, R2    => R7 = 10 ^ 5 = 15
         uut.instruction_memory.RAM[6] = 32'hE0217002;
 
-        // PC = 28 (0x1C): B .               => Dừng lặp tại chỗ
-        uut.instruction_memory.RAM[7] = 32'hEAFFFFFE;
+        // PC = 28 (0x1C): STR R3, [R1, #4]  => Ghi giá trị R3 (15) vào RAM tại địa chỉ (10 + 4 = 14)
+        uut.instruction_memory.RAM[7] = 32'hE5813004;
 
-        // 4. Tháo reset
+        // PC = 32 (0x20): LDR R8, [R1, #4]  => Đọc từ RAM địa chỉ 14 vào thanh ghi R8 (R8 = 15)
+        uut.instruction_memory.RAM[8] = 32'hE5918004;
+
+        // PC = 36 (0x24): B .               => Lệnh nhảy dừng lặp an toàn tại chỗ
+        uut.instruction_memory.RAM[9] = 32'hEAFFFFFE;
+
+        // 4. Tháo reset để CPU bắt đầu chạy
         #12;
         reset = 0;
 
-        $display("========================================================================");
-        $display("--- BAT DAU MOTRANH VAP IN DU LIEU THEO CHU KY XUNG NHIP ---");
-        $display("========================================================================");
+        $display("====================================================================================");
+        $display("--- BAT DAU MO PHONG VAP IN DU LIEU THEO CHU KY XUNG NHIP ---");
+        $display("====================================================================================");
 
-        // Chạy mô phỏng trong 140ns
-        #140;
+        // Chạy mô phỏng trong 160ns để chạy hết luồng lệnh
+        #160;
         
-        // 5. In tổng kết tập thanh ghi
+        // 5. In tổng kết tập thanh ghi và bộ nhớ RAM
         $display("\n=================================================");
         $display("--- KET QUA TAP THANH GHI (REGISTER FILE) ---");
         $display("R1 (Gia tri 1) = %d (Hex: 0x%h)", uut.registers.rf[1], uut.registers.rf[1]);
@@ -93,6 +99,10 @@ module tb_arm_single_cycle;
         $display("R5 (AND: 10 & 5)   = %d (Ky vong: 0)",  uut.registers.rf[5]);
         $display("R6 (ORR: 10 | 5)   = %d (Ky vong: 15)", uut.registers.rf[6]);
         $display("R7 (EOR: 10 ^ 5)   = %d (Ky vong: 15)", uut.registers.rf[7]);
+        $display("R8 (LDR tu RAM[14])= %d (Ky vong: 15)", uut.registers.rf[8]);
+        $display("-------------------------------------------------");
+        $display("--- KET QUA BO NHO DU LIEU (DATA MEMORY) ---");
+        $display("RAM[14] (STR R3)   = %d (Ky vong: 15)", uut.data_memory.RAM[3]);
         $display("=================================================\n");
 
         $finish;
