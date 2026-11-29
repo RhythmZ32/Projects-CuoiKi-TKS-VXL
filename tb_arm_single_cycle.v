@@ -13,7 +13,6 @@ module tb_arm_single_cycle;
 
     integer i;
 
-    // Khởi tạo Top Module Vi xử lý ARM
     arm_single_cycle uut (
         .clk(clk),
         .reset(reset),
