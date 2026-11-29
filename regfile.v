@@ -1,6 +1,6 @@
 module regfile (
     input  wire        clk,
-    input  wire        reset, // Thêm reset để xóa rác thanh ghi
+    input  wire        reset,
     input  wire        we3,
     input  wire [3:0]  ra1,
     input  wire [3:0]  ra2,
