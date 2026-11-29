@@ -27,6 +27,14 @@ module tb_arm_single_cycle;
     // Tạo xung nhịp 100 MHz (Chu kỳ 10ns)
     always #5 clk = ~clk;
 
+    // In theo thời gian thực tại sườn lên xung nhịp (khi không bị reset)
+    always @(posedge clk) begin
+        if (!reset) begin
+            $display("[Time %0t ns] PC = %2d (0x%02h) | Instr = 0x%08h | ALU_Out = %d | WriteData = %d", 
+                     $time, pc, pc, instr, alu_out, write_data);
+        end
+    end
+
     initial begin
         // 1. Tín hiệu khởi tạo
         clk = 0;
@@ -38,46 +46,54 @@ module tb_arm_single_cycle;
             uut.data_memory.RAM[i]        = 32'h00000000;
         end
 
-        // 3. Nạp kịch bản lệnh kiểm thử các phép toán
-        // PC = 0  (0x00): MOV R1, #10       => R1 = 10 (0b1010)
+        // 3. Nạp kịch bản lệnh kiểm thử các phép toán (gồm ADD, SUB, AND, ORR, EOR)
+        // PC = 0  (0x00): MOV R1, #10       => R1 = 10
         uut.instruction_memory.RAM[0] = 32'hE3A0100A;
 
-        // PC = 4  (0x04): MOV R2, #5        => R2 = 5  (0b0101)
+        // PC = 4  (0x04): MOV R2, #5        => R2 = 5
         uut.instruction_memory.RAM[1] = 32'hE3A02005;
 
-        // PC = 8  (0x08): SUB R3, R1, R2    => R3 = 10 - 5 = 5
-        uut.instruction_memory.RAM[2] = 32'hE0413002;
+        // PC = 8  (0x08): ADD R3, R1, R2    => R3 = 10 + 5 = 15
+        uut.instruction_memory.RAM[2] = 32'hE0813002;
 
-        // PC = 12 (0x0C): AND R4, R1, R2    => R4 = 10 AND 5 = 0b1010 & 0b0101 = 0
-        uut.instruction_memory.RAM[3] = 32'hE0014002;
+        // PC = 12 (0x0C): SUB R4, R1, R2    => R4 = 10 - 5 = 5
+        uut.instruction_memory.RAM[3] = 32'hE0414002;
 
-        // PC = 16 (0x10): ORR R5, R1, R2    => R5 = 10 OR 5 = 0b1010 | 0b0101 = 15 (0xF)
-        uut.instruction_memory.RAM[4] = 32'hE1815002;
+        // PC = 16 (0x10): AND R5, R1, R2    => R5 = 10 & 5 = 0
+        uut.instruction_memory.RAM[4] = 32'hE0015002;
 
-        // PC = 20 (0x14): EOR R6, R1, R2    => R6 = 10 XOR 5 = 0b1010 ^ 0b0101 = 15 (0xF)
-        uut.instruction_memory.RAM[5] = 32'hE0216002;
+        // PC = 20 (0x14): ORR R6, R1, R2    => R6 = 10 | 5 = 15
+        uut.instruction_memory.RAM[5] = 32'hE1816002;
 
-        // PC = 24 (0x18): B .               => Lệnh nhảy dừng lặp an toàn tại chỗ
-        uut.instruction_memory.RAM[6] = 32'hEAFFFFFE;
+        // PC = 24 (0x18): EOR R7, R1, R2    => R7 = 10 ^ 5 = 15
+        uut.instruction_memory.RAM[6] = 32'hE0217002;
 
-        // 4. Tháo reset để CPU bắt đầu chạy
+        // PC = 28 (0x1C): B .               => Dừng lặp tại chỗ
+        uut.instruction_memory.RAM[7] = 32'hEAFFFFFE;
+
+        // 4. Tháo reset
         #12;
         reset = 0;
 
-        // Chạy mô phỏng trong 120ns
-        #120;
+        $display("========================================================================");
+        $display("--- BAT DAU MOTRANH VAP IN DU LIEU THEO CHU KY XUNG NHIP ---");
+        $display("========================================================================");
+
+        // Chạy mô phỏng trong 140ns
+        #140;
         
-        // 5. In bảng kết quả ra cửa sổ Transcript để kiểm tra nhanh
-        $display("=================================================");
-        $display("--- KET QUA KIEM THU 4 PHEAP TOAN ALU ARM ---");
+        // 5. In tổng kết tập thanh ghi
+        $display("\n=================================================");
+        $display("--- KET QUA TAP THANH GHI (REGISTER FILE) ---");
         $display("R1 (Gia tri 1) = %d (Hex: 0x%h)", uut.registers.rf[1], uut.registers.rf[1]);
         $display("R2 (Gia tri 2) = %d (Hex: 0x%h)", uut.registers.rf[2], uut.registers.rf[2]);
         $display("-------------------------------------------------");
-        $display("R3 (SUB: 10 - 5)   = %d (Ky vong: 5)",  uut.registers.rf[3]);
-        $display("R4 (AND: 10 & 5)   = %d (Ky vong: 0)",  uut.registers.rf[4]);
-        $display("R5 (ORR: 10 | 5)   = %d (Ky vong: 15)", uut.registers.rf[5]);
-        $display("R6 (EOR: 10 ^ 5)   = %d (Ky vong: 15)", uut.registers.rf[6]);
-        $display("=================================================");
+        $display("R3 (ADD: 10 + 5)   = %d (Ky vong: 15)", uut.registers.rf[3]);
+        $display("R4 (SUB: 10 - 5)   = %d (Ky vong: 5)",  uut.registers.rf[4]);
+        $display("R5 (AND: 10 & 5)   = %d (Ky vong: 0)",  uut.registers.rf[5]);
+        $display("R6 (ORR: 10 | 5)   = %d (Ky vong: 15)", uut.registers.rf[6]);
+        $display("R7 (EOR: 10 ^ 5)   = %d (Ky vong: 15)", uut.registers.rf[7]);
+        $display("=================================================\n");
 
         $finish;
     end
