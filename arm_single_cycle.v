@@ -63,7 +63,8 @@ module arm_single_cycle (
         .instr_imm(instr[23:0]), .imm_src(imm_src), .ext_imm(ext_imm)
     );
 
-    // 6. ALU Logic (Nối rd2 thẳng vào MUX chọn toán cục B)
+    // 6. ALU Logic (Đã loại bỏ Barrel Shifter)
+    // MUX chọn giữa Hằng số mở rộng (ext_imm) và Giá trị thanh ghi (rd2)
     assign src_b = alu_src ? ext_imm : rd2;
     assign write_data = rd2;
 
